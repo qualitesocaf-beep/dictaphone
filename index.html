@@ -1,0 +1,96 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;media-src blob:">
+<title>Dictaphone</title><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%}body{font:17px/1.4 system-ui,sans-serif;background:#f6f2ea;color:#22304a;display:flex;flex-direction:column;padding:16px max(16px,calc(50vw - 380px)) calc(16px + env(safe-area-inset-bottom));min-height:100dvh;gap:14px;-webkit-tap-highlight-color:transparent}
+button{font:600 18px system-ui;border:0;border-radius:16px;min-height:56px;padding:10px 18px;cursor:pointer;background:#fff;color:#22304a}button:active{transform:scale(.98)}[hidden]{display:none!important}
+#ti{font:600 24px/1.15 Georgia,serif}#tete{display:flex;gap:12px;align-items:center}#tete>div{flex:1;min-width:0;overflow-wrap:anywhere}#tete small{display:block;font:15px system-ui;color:#6b6257;margin-top:3px}
+#mag{background:#011443;color:#fff;border-radius:24px;padding:20px 18px 18px;text-align:center}#c{font:600 64px/1 Georgia,serif;font-variant-numeric:tabular-nums}#ml{font-weight:600;font-size:19px;margin-top:10px;min-height:27px}#mag.on #ml::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;background:#ff5a4f;margin-right:9px;animation:p 1.4s infinite}#mag.mu{background:#a02c2c}@keyframes p{50%{opacity:.25}}
+canvas{display:block;width:100%;height:84px;margin:12px 0}
+#b1{width:100%;min-height:72px;font-size:21px;background:#d4382f;color:#fff}#mag.on #b1{background:#fff;color:#011443}
+#pt{background:#fff;border-radius:22px;padding:18px;flex:1;display:flex;flex-direction:column;gap:10px;min-height:220px}#pt small{color:#8a5a1c;font-weight:600;font-size:16px}#pt h2{font-size:26px;line-height:1.2;overflow-wrap:anywhere}#pt p{font-size:18px;color:#4b5563;white-space:pre-wrap;overflow-wrap:anywhere}#pt i{font-size:17px;color:#6b6257}
+textarea{width:100%;border:1.5px solid #ddd3c4;border-radius:14px;padding:12px;font:17px system-ui;min-height:58px;resize:vertical;margin-top:auto}
+#pt ol{list-style:none;padding:0;overflow:auto;flex:1 1 0;min-height:0;display:none}#pt li{display:flex;gap:12px;align-items:center;padding:13px 10px;border-top:1px solid #efe8dc;font-size:18px;cursor:pointer;color:#6b6257}#pt li b{flex:0 0 32px;height:32px;border-radius:50%;background:#efe8dc;text-align:center;line-height:32px;font-size:15px}#pt li.o{color:#22304a;font-weight:600}#pt li.o b{background:#8a5a1c;color:#fff}@media(min-width:700px) and (min-height:900px){#pt ol{display:block}}
+.l{display:flex;gap:10px}.l>*{flex:1}#pr{flex:0 0 64px}#su{background:#011443;color:#fff}#su:disabled,#pr:disabled{opacity:.35}#id{background:#fff6df;border:2px solid #d9a441;color:#7d5420}#id.on{background:#d9a441;color:#fff}#fi{background:#2e6b45;color:#fff}
+#al{background:#fbe2df;border:2px solid #d98d85;border-radius:16px;padding:14px;font-weight:600}#att{margin:auto;text-align:center;font-size:21px;max-width:520px}#att b{display:block;font:600 30px Georgia,serif;margin-bottom:10px}
+</style></head><body>
+<div id="att"><b>🎙 Dictaphone</b><span id="at">J’attends DOCQUALI…</span></div>
+<div id="tete" hidden><div><div id="ti"></div><small id="st"></small></div></div>
+<div id="mag" hidden><div id="c">0:00</div><canvas id="cv"></canvas><button id="b1">● Enregistrer</button><div id="ml" role="status" aria-live="polite"></div></div>
+<div id="al" hidden role="alert"></div>
+<div id="pt" hidden></div>
+<div class="l" id="bas" hidden><button id="id">💡 Idée du personnel</button><button id="fi">Terminer</button></div>
+<script>
+/* Dictaphone : page sans aucune donnée. Le son est gardé sur l'appareil puis remis à la page DOCQUALI qui a ouvert celle-ci (postMessage).
+   Rien n'est envoyé sur Internet : la règle CSP ci-dessus interdit toute connexion. */
+(function(){
+var OK=/^http:\/\/192\.168\.\d{1,3}\.\d{1,3}:8090$/,$=function(i){return document.getElementById(i);},PLAN=120000,pair=null,R=null,M=null,B=null,niv=[],acc={};
+function E(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function n5(n){return ('00000'+n).slice(-5);}
+function mm(s){s=Math.floor(s);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=('0'+s%60).slice(-2);return h?h+':'+('0'+m).slice(-2)+':'+x:m+':'+x;}
+function dit(o){o.dq=1;if(pair)try{pair.w.postMessage(o,pair.o);}catch(e){}}
+/* mémoire de l'appareil */
+function base(){return B||(B=new Promise(function(ok,ko){var r=indexedDB.open('dicto',1);r.onupgradeneeded=function(){r.result.createObjectStore('c',{keyPath:'k'});r.result.createObjectStore('r',{keyPath:'id'});};r.onsuccess=function(){ok(r.result);};r.onerror=function(){B=null;ko(r.error);};}));}
+function tx(n,m,f){return base().then(function(b){return new Promise(function(ok,ko){var t=b.transaction(n,m),q=f(t.objectStore(n));t.oncomplete=function(){ok(q&&q.result);};t.onerror=t.onabort=function(){ko(t.error||new Error('mémoire'));};});});}
+function garde(){if(!R)return Promise.resolve();R.secG=sec();return tx('r','readwrite',function(s){return s.put({id:R.id,titre:R.titre,date:R.date,pts:R.pts,i:R.i,sec:R.secG,n:R.n,t:R.t,nt:R.nt,fini:R.fini||0,le:Date.now()});}).catch(function(){});}
+function morceaux(id){return tx('c','readonly',function(s){return s.getAll(id?IDBKeyRange.bound(id+'|',id+'|\uffff'):undefined);}).then(function(L){var o={},z=[];(L||[]).forEach(function(x){var p=x.k.split('|'),k=p[0]+'|'+p[1];if(!o[k]){o[k]={id:p[0],n:+p[1],o:x.o,L:[]};z.push(o[k]);}o[k].d=x.d;o[k].ts=x.ts;o[k].L.push(x.b);});return z;});}
+/* chaque morceau est remis à DOCQUALI, et effacé d'ici seulement quand DOCQUALI confirme l'avoir gardé */
+function remet(){if(!pair)return Promise.resolve(0);return morceaux().then(function(L){L=L.filter(function(p){return !(M&&R&&p.id===R.id&&(M.p&&p.n>=M.p.n||M.ch&&p.n===M.p.n-1));});L.forEach(function(p){dit({t:'morceau',id:p.id,n:p.n,o:p.o,d:p.d,ts:p.ts,b:new Blob(p.L,{type:p.L[0].type})});});return L.length;});}
+function recu(id,n){tx('c','readwrite',function(s){var k=id+'|'+n5(n)+'|';return s.delete(IDBKeyRange.bound(k,k+'\uffff'));}).then(function(){if(acc.f)acc.f();});}
+
+function sec(){return R?R.sec+(R.on?(Date.now()-R.t0)/1000:0):0;}
+function type(){return ['audio/webm;codecs=opus','audio/webm','audio/mp4'].filter(function(t){return MediaRecorder.isTypeSupported(t);})[0]||'';}
+function alerte(t){$('al').hidden=!t;$('al').textContent=t||'';if(t&&navigator.vibrate)try{navigator.vibrate([200,100,200]);}catch(e){}}
+var vr=null;function verrou(on){if(on){if(navigator.wakeLock&&!vr&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(function(w){vr=w;w.onrelease=function(){vr=null;};if(!R||!R.on)verrou(false);}).catch(function(){});}else if(vr){vr.release().catch(function(){});vr=null;}}
+function lance(){if(M||!R)return;var m=M={};alerte('');R.muet='';dess();
+ garde().then(function(){try{navigator.storage.persist();}catch(e){}return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:true,channelCount:1}});}).then(function(s){
+  if(M!==m){s.getTracks().forEach(function(t){t.stop();});return;}var x=new (window.AudioContext||window.webkitAudioContext)(),a=x.createAnalyser();a.fftSize=2048;x.createMediaStreamSource(s).connect(a);if(x.state==='suspended')x.resume();
+  m.s=s;m.x=x;m.a=a;m.b=new Float32Array(2048);m.deb=Date.now();s.getAudioTracks()[0].onended=function(){perdu(m,'Le micro s’est coupé');};piece(m);m.tk=setInterval(function(){veille(m);},100);})
+ .catch(function(e){if(M===m)M=null;R.on=false;dess();var n=e&&e.name||'';alerte(/NotAllowed|Security/.test(n)?'Le micro est refusé. Touchez l’icône à gauche de l’adresse, en haut, puis Autorisations, Micro, Autoriser.':/NotFound|Overconstrained/.test(n)?'Aucun micro trouvé sur cet appareil.':/NotReadable|Abort/.test(n)?'Le micro est pris par une autre application. Fermez-la, puis touchez Enregistrer.':'Le micro ne s’ouvre pas'+(n?' ('+n+')':'')+'.');});}
+function piece(m){var p={n:R.n++,i:0,o:sec(),id:R.id},o={audioBitsPerSecond:32000},t=type();if(t)o.mimeType=t;var r=p.r=new MediaRecorder(m.s,o);m.p=p;m.pd=Date.now();
+ r.ondataavailable=function(e){if(!e.data||!e.data.size)return;m.dern=Date.now();p.d=sec()-p.o;var c={k:p.id+'|'+n5(p.n)+'|'+n5(p.i++),o:p.o,d:p.d,ts:Date.now(),b:e.data};p.w=(p.w||Promise.resolve()).then(function(){return tx('c','readwrite',function(s){return s.put(c);});}).catch(function(){alerte('La mémoire de l’appareil est pleine : le son ne s’enregistre plus. Libérez de la place, puis touchez Reprendre.');pause();});};
+ r.onerror=function(){perdu(m,'L’enregistrement s’est interrompu');};r.start(2000);garde();}
+function arret(p){return new Promise(function(ok){var r=p&&p.r;if(!r||r.state==='inactive'){ok(p&&p.w);return;}var f=function(){Promise.resolve(p.w).then(ok);};r.addEventListener('stop',f,{once:true});try{r.stop();}catch(e){f();}});}
+function veille(m){if(M!==m)return;var v=-1,n=Date.now();if(m.x.state==='running'){m.a.getFloatTimeDomainData(m.b);var q=0;for(var i=0;i<2048;i++)q+=m.b[i]*m.b[i];v=Math.sqrt(q/2048);}
+ if(v>0.00002)m.voix=n;niv.push(v<0?0:Math.min(1,Math.pow(v*9,.6)));if(niv.length>400)niv.shift();onde();
+ if(!R.on){if(m.voix){R.on=true;R.t0=n;R.muet='';m.dern=n;verrou(true);alerte('');if(!R.t.length)repere();dess();}else if(n-m.deb>6000&&!m.dit){m.dit=1;R.muet='Aucun son n’arrive';alerte('Aucun son n’arrive du micro. Vérifiez qu’il n’est pas couvert et qu’aucune autre application ne l’utilise.');dess();}return;}
+ if(v>=0&&n-m.voix>8000&&!R.muet){R.muet='Aucun son n’arrive';alerte('Attention, plus aucun son n’arrive du micro.');dess();}else if(R.muet&&n-m.voix<500){R.muet='';alerte('');dess();}
+ if(n-m.dern>14000){perdu(m,'L’enregistrement s’est interrompu');return;}
+ if(n-m.pd>PLAN&&!m.ch){m.ch=1;var a=m.p;try{piece(m);}catch(e){m.ch=0;return;}setTimeout(function(){arret(a).then(function(){m.ch=0;remet();});},400);}
+ if(n-(m.g||0)>3000){m.g=n;garde();etat();}$('c').textContent=mm(sec());}
+function etat(){dit({t:'etat',id:R.id,sec:sec(),on:R.on,n:R.n,rep:R.t,nt:R.nt,i:R.i});}
+function perdu(m,t){if(M!==m)return;clos(m);R.muet=t;alerte(t+'. Je rouvre le micro…');dess();var n=0;(function re(){if(M||R.on||R.stop)return;n++;lance();setTimeout(function(){if(!R.on&&!R.stop&&n<60){if(M&&!M.voix)clos(M);re();}},7000);})();}
+function clos(m){clearInterval(m.tk);if(R.on){R.sec=Math.round(sec()*10)/10;R.on=false;}M=null;verrou(false);garde();etat();return arret(m.p).then(function(){if(m.s)m.s.getTracks().forEach(function(t){t.onended=null;t.stop();});if(m.x)m.x.close().catch(function(){});return remet();});}
+function pause(){var m=M;R.stop=1;if(!m)return Promise.resolve();if(!m.s){M=null;dess();return Promise.resolve();}R.muet='';alerte('');var p=clos(m);dess();return p;}
+function repere(x){x=x||(R.idee?'Suggestion du personnel':R.pts[R.i]?R.pts[R.i].t:'');if(!x)return;var s=Math.round(sec()),d=R.t[R.t.length-1];if(d&&d.x===x)return;if(d&&d.s===s)d.x=x;else R.t.push({s:s,x:x});garde();}
+function onde(){var c=$('cv'),w=c.clientWidth,h=84,r=Math.min(2,devicePixelRatio||1);if(c.width!==w*r){c.width=w*r;c.height=h*r;}var g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.fillStyle='#fff';var n=Math.floor(w/6);for(var i=0;i<n;i++){var v=niv[niv.length-n+i]||0,z=Math.max(3,v*h);g.globalAlpha=v?.95:.3;g.fillRect(i*6,(h-z)/2,3.5,z);}}
+/* écran */
+function dess(){if(!R)return;$('att').hidden=true;['tete','mag','pt','bas'].forEach(function(i){$(i).hidden=false;});$('ti').textContent=R.titre||'Réunion';$('st').textContent=R.date||'';
+ $('mag').className=(R.on?'on':'')+(R.muet?' mu':'');$('b1').textContent=R.on?'❚❚ Pause':M?'J’ouvre le micro…':sec()>0?'● Reprendre':'● Enregistrer';
+ $('ml').textContent=R.muet?'⚠️ '+R.muet:R.on?'J’enregistre':M?'':sec()>0?'En pause':'Touchez pour commencer';$('c').textContent=mm(sec());onde();$('id').className=R.idee?'on':'';$('id').textContent=R.idee?'✓ L’idée est dite':'💡 Idée du personnel';}
+function point(){var P=R.pts,p=P[R.i],h='';if(!p){$('pt').innerHTML='<small>Réunion libre</small><h2>Parlez, j’enregistre tout.</h2><textarea id="nt" placeholder="✏️ Une note, une décision"></textarea>';}
+ else{$('pt').innerHTML='<small>Point '+(R.i+1)+' sur '+P.length+'</small><h2>'+E(p.t)+'</h2>'+(p.d?'<p>'+E(p.d)+'</p>':'')+(p.es?'<i>'+E(p.es)+'</i>':'')+(P.length>1?'<ol>'+P.map(function(x,j){return '<li data-j="'+j+'"'+(j===R.i?' class="o"':'')+'><b>'+(j<R.i?'✓':j+1)+'</b>'+E(x.t)+'</li>';}).join('')+'</ol>':'')+'<textarea id="nt" placeholder="✏️ Une note, une décision"></textarea><div class="l"><button id="pr" aria-label="Point précédent"'+(R.i?'':' disabled')+'>←</button><button id="su"'+(R.i<P.length-1?'':' disabled')+'>'+(R.i<P.length-1?'Point suivant →':'Dernier point')+'</button></div>';}
+ var k=p?p.t:'Notes';$('nt').value=R.nt[k]||'';$('nt').oninput=function(){R.nt[k]=this.value;garde();};if(p){$('pr').onclick=function(){va(-1);};$('su').onclick=function(){va(1);};$('pt').onclick=function(e){var l=e.target.closest&&e.target.closest('[data-j]');if(l)va(+l.getAttribute('data-j')-R.i);};}}
+function va(d){R.i+=d;R.idee=0;if(sec()>0)repere();point();dess();garde();etat();}
+$('b1').onclick=function(){if(R.on||M){pause();return;}R.stop=0;lance();};
+$('id').onclick=function(){R.idee=R.idee?0:1;repere(R.idee?'':R.pts[R.i]?R.pts[R.i].t:'Suite de la réunion');dess();};
+$('fi').onclick=function(){if(sec()<1){fin(1);return;}if(confirm('Terminer la réunion ? Le son part à DOCQUALI pour préparer le compte rendu.'))fin();};
+function fin(vide){pause().then(function(){R.fini=vide?0:1;return garde();}).then(function(){['tete','mag','pt','bas','al'].forEach(function(i){$(i).hidden=true;});$('att').hidden=false;$('at').textContent='Je remets le son à DOCQUALI…';if(vide){dit({t:'ferme',id:R.id});ferme();return;}livre();});}
+/* tout remettre, attendre les confirmations, puis se fermer */
+function livre(){var n=0;(function re(){morceaux(R.id).then(function(L){if(!L.length){dit({t:'fini',id:R.id,sec:R.sec,nb:R.n,rep:R.t,nt:R.nt});acc.fini=setTimeout(function(){if(n++<8)re();else perduP();},2500);return;}if(n++>12){perduP();return;}remet();acc.f=function(){morceaux(R.id).then(function(z){if(!z.length&&acc.f){acc.f=null;clearTimeout(acc.t);re();}});};clearTimeout(acc.t);acc.t=setTimeout(re,3000);});})();}
+function perduP(){$('at').innerHTML='La réunion est enregistrée et gardée sur cet appareil.<br><br>Revenez dans DOCQUALI, page Réunions, et touchez « Reprendre » : elle sera récupérée.';}
+function ferme(){R=null;$('at').textContent='C’est fait. Vous pouvez fermer cette page et revenir à DOCQUALI.';window.close();}
+/* DOCQUALI */
+window.addEventListener('message',function(e){var d=e.data;if(!d||d.dq!==1||!OK.test(e.origin))return;pair={w:e.source,o:e.origin};
+ if(d.t==='recu')recu(d.id,d.n);
+ else if(d.t==='merci'){clearTimeout(acc.fini);tx('r','readwrite',function(s){return s.delete(d.id);}).then(ferme,ferme);}
+ else if(d.t==='oublie'){tx('r','readwrite',function(s){return s.delete(d.id);});tx('c','readwrite',function(s){return s.delete(IDBKeyRange.bound(d.id+'|',d.id+'|\uffff'));});}
+ else if(d.t==='ouvre'){if(R&&R.id===d.id){remet();etat();return;}if(R&&M)return;tx('r','readonly',function(s){return s.get(d.id);}).catch(function(){}).then(function(g){g=g||{};
+   R={id:d.id,titre:d.titre||'',date:d.date||'',pts:d.pts||[],i:Math.min(Math.max(g.i||0,d.i||0),Math.max(0,(d.pts||[]).length-1)),sec:Math.max(g.sec||0,d.sec||0),n:Math.max(g.n||0,d.n||0),t:(g.t&&g.t.length>=(d.rep||[]).length?g.t:d.rep)||[],nt:Object.assign({},d.nt,g.nt),fini:g.fini,on:false};
+   if(R.fini){$('at').textContent='Je remets le son à DOCQUALI…';livre();return;}point();dess();remet();
+   if(d.go&&!R.sec)lance();});}});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&R&&R.on){verrou(true);if(M&&M.x&&M.x.state==='suspended')M.x.resume();}});
+window.addEventListener('beforeunload',function(e){if(R&&R.on){garde();try{M.p.r.requestData();}catch(x){}e.preventDefault();e.returnValue='';}});
+if(window.opener)window.opener.postMessage({dq:1,t:'pret'},'*');
+setTimeout(function(){if(!R&&!$('att').hidden)$('at').textContent='Ouvrez une réunion dans DOCQUALI, puis touchez « Enregistrer » : cette page s’ouvrira toute seule.';},6000);
+})();
+</script></body></html>
