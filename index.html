@@ -67,17 +67,17 @@ function onde(){var c=$('cv'),w=c.clientWidth,h=84,r=Math.min(2,devicePixelRatio
 function dess(){if(!R)return;$('att').hidden=true;['tete','mag','pt','bas'].forEach(function(i){$(i).hidden=false;});$('ti').textContent=R.titre||'Réunion';$('st').textContent=R.date||'';
  $('mag').className=(R.on?'on':'')+(R.muet?' mu':'');$('b1').textContent=R.on?'❚❚ Pause':M?'J’ouvre le micro…':sec()>0?'● Reprendre':'● Enregistrer';
  $('ml').textContent=R.muet?'⚠️ '+R.muet:R.on?'J’enregistre':M?'':sec()>0?'En pause':'Touchez pour commencer';$('c').textContent=mm(sec());onde();$('id').className=R.idee?'on':'';$('id').textContent=R.idee?'✓ L’idée est dite':'💡 Idée du personnel';}
-function point(){var P=R.pts,p=P[R.i],h='';if(!p){$('pt').innerHTML='<small>Réunion libre</small><h2>Parlez, j’enregistre tout.</h2><textarea id="nt" placeholder="✏️ Une note, une décision"></textarea>';}
+function point(){var P=R.pts,p=P[R.i],h='';$('id').hidden=!!R.vi;$('fi').textContent=R.vi?'✓ J’ai fini':'Terminer';if(R.vi){$('pt').innerHTML='<h2>Dites votre idée.</h2><p>Touchez « J’ai fini » : vous choisirez ensuite la réunion.</p><i>Diga su idea y toque « J’ai fini ».</i>';return;}if(!p){$('pt').innerHTML='<small>Réunion libre</small><h2>Parlez, j’enregistre tout.</h2><textarea id="nt" placeholder="✏️ Une note, une décision"></textarea>';}
  else{$('pt').innerHTML='<small>Point '+(R.i+1)+' sur '+P.length+'</small><h2>'+E(p.t)+'</h2>'+(p.d?'<p>'+E(p.d)+'</p>':'')+(p.es?'<i>'+E(p.es)+'</i>':'')+(P.length>1?'<ol>'+P.map(function(x,j){return '<li data-j="'+j+'"'+(j===R.i?' class="o"':'')+'><b>'+(j<R.i?'✓':j+1)+'</b>'+E(x.t)+'</li>';}).join('')+'</ol>':'')+'<textarea id="nt" placeholder="✏️ Une note, une décision"></textarea><div class="l"><button id="pr" aria-label="Point précédent"'+(R.i?'':' disabled')+'>←</button><button id="su"'+(R.i<P.length-1?'':' disabled')+'>'+(R.i<P.length-1?'Point suivant →':'Dernier point')+'</button></div>';}
  var k=p?p.t:'Notes';$('nt').value=R.nt[k]||'';$('nt').oninput=function(){R.nt[k]=this.value;garde();};if(p){$('pr').onclick=function(){va(-1);};$('su').onclick=function(){va(1);};$('pt').onclick=function(e){var l=e.target.closest&&e.target.closest('[data-j]');if(l)va(+l.getAttribute('data-j')-R.i);};}}
 function va(d){R.i+=d;R.idee=0;if(sec()>0)repere();point();dess();garde();etat();}
 $('b1').onclick=function(){if(R.on||M){pause();return;}R.stop=0;lance();};
 $('id').onclick=function(){R.idee=R.idee?0:1;repere(R.idee?'':R.pts[R.i]?R.pts[R.i].t:'Suite de la réunion');dess();};
-$('fi').onclick=function(){if(sec()<1){fin(1);return;}if(confirm('Terminer la réunion ? Le son part à DOCQUALI pour préparer le compte rendu.'))fin();};
+$('fi').onclick=function(){if(sec()<1){fin(1);return;}if(R.vi||confirm('Terminer la réunion ? Le son part à DOCQUALI pour préparer le compte rendu.'))fin();};
 function fin(vide){pause().then(function(){R.fini=vide?0:1;return garde();}).then(function(){['tete','mag','pt','bas','al'].forEach(function(i){$(i).hidden=true;});$('att').hidden=false;$('at').textContent='Je remets le son à DOCQUALI…';if(vide){dit({t:'ferme',id:R.id});ferme();return;}livre();});}
 /* tout remettre, attendre les confirmations, puis se fermer */
 function livre(){var n=0;(function re(){morceaux(R.id).then(function(L){if(!L.length){dit({t:'fini',id:R.id,sec:R.sec,nb:R.n,rep:R.t,nt:R.nt});acc.fini=setTimeout(function(){if(n++<8)re();else perduP();},2500);return;}if(n++>12){perduP();return;}remet();acc.f=function(){morceaux(R.id).then(function(z){if(!z.length&&acc.f){acc.f=null;clearTimeout(acc.t);re();}});};clearTimeout(acc.t);acc.t=setTimeout(re,3000);});})();}
-function perduP(){$('at').innerHTML='La réunion est enregistrée et gardée sur cet appareil.<br><br>Revenez dans DOCQUALI, page Réunions, et touchez « Reprendre » : elle sera récupérée.';}
+function perduP(){$('at').innerHTML=''+(R&&R.vi?'Votre note vocale':'La réunion')+' est enregistrée et gardée sur cet appareil.<br><br>Revenez dans DOCQUALI, page Réunions, et touchez « Reprendre » : elle sera récupérée.';}
 function ferme(){R=null;$('at').textContent='C’est fait. Vous pouvez fermer cette page et revenir à DOCQUALI.';window.close();}
 /* DOCQUALI */
 window.addEventListener('message',function(e){var d=e.data;if(!d||d.dq!==1||!OK.test(e.origin))return;pair={w:e.source,o:e.origin};
@@ -85,7 +85,7 @@ window.addEventListener('message',function(e){var d=e.data;if(!d||d.dq!==1||!OK.
  else if(d.t==='merci'){clearTimeout(acc.fini);tx('r','readwrite',function(s){return s.delete(d.id);}).then(ferme,ferme);}
  else if(d.t==='oublie'){tx('r','readwrite',function(s){return s.delete(d.id);});tx('c','readwrite',function(s){return s.delete(IDBKeyRange.bound(d.id+'|',d.id+'|\uffff'));});}
  else if(d.t==='ouvre'){if(R&&R.id===d.id){remet();etat();return;}if(R&&M)return;tx('r','readonly',function(s){return s.get(d.id);}).catch(function(){}).then(function(g){g=g||{};
-   R={id:d.id,titre:d.titre||'',date:d.date||'',pts:d.pts||[],i:Math.min(Math.max(g.i||0,d.i||0),Math.max(0,(d.pts||[]).length-1)),sec:Math.max(g.sec||0,d.sec||0),n:Math.max(g.n||0,d.n||0),t:(g.t&&g.t.length>=(d.rep||[]).length?g.t:d.rep)||[],nt:Object.assign({},d.nt,g.nt),fini:g.fini,on:false};
+   R={id:d.id,titre:d.titre||'',date:d.date||'',pts:d.pts||[],vi:d.vi?1:0,i:Math.min(Math.max(g.i||0,d.i||0),Math.max(0,(d.pts||[]).length-1)),sec:Math.max(g.sec||0,d.sec||0),n:Math.max(g.n||0,d.n||0),t:(g.t&&g.t.length>=(d.rep||[]).length?g.t:d.rep)||[],nt:Object.assign({},d.nt,g.nt),fini:g.fini,on:false};
    if(R.fini){$('at').textContent='Je remets le son à DOCQUALI…';livre();return;}point();dess();remet();
    if(d.go&&!R.sec)lance();});}});
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&R&&R.on){verrou(true);if(M&&M.x&&M.x.state==='suspended')M.x.resume();}});
